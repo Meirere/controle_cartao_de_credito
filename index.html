@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <title>Controle do Cartão</title>
+
+  <!-- iOS PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Cartão" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: #f1f5f9;
+      margin: 0;
+      padding: 16px;
+    }
+
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 22px;
+      color: #0f172a;
+    }
+
+    .header span {
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+
+    .card p {
+      margin: 0;
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    .card strong {
+      font-size: 24px;
+      color: #0f172a;
+    }
+
+    .card.destaque {
+      border-left: 6px solid #0ea5e9;
+    }
+
+    .saldo {
+      font-size: 32px;
+      font-weight: bold;
+      color: #0f172a;
+    }
+
+    .saldo.alerta {
+      color: #b91c1c;
+    }
+
+    input, button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 8px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 16px;
+    }
+
+    button {
+      background-color: #0ea5e9;
+      color: white;
+      border: none;
+    }
+
+    button:active {
+      opacity: 0.85;
+    }
+
+    button.danger {
+      background-color: #b91c1c;
+      margin-top: 16px;
+    }
+
+    ul {
+      padding-left: 16px;
+      margin-top: 8px;
+    }
+
+    li {
+      font-size: 14px;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="header">
+    <h1>Controle do Cartão</h1>
+    <span id="mesAno"></span>
+  </div>
+
+  <div class="container">
+
+    <div class="card">
+      <p>Limite do mês</p>
+      <strong>R$ <span id="limite">0.00</span></strong>
+      <input type="number" id="inputLimite" placeholder="Definir limite do mês" />
+      <button onclick="salvarLimite()">Salvar limite</button>
+    </div>
+
+    <div class="card destaque">
+      <p>Saldo disponível</p>
+      <div class="saldo">R$ <span id="saldo">0.00</span></div>
+    </div>
+
+    <div class="card">
+      <p>Total gasto</p>
+      <strong>R$ <span id="total">0.00</span></strong>
+    </div>
+
+    <div class="card">
+      <p>Novo gasto</p>
+      <input type="number" id="valorGasto" placeholder="Valor da compra" />
+      <input type="text" id="descGasto" placeholder="Descrição (opcional)" />
+      <button onclick="adicionarGasto()">Adicionar gasto</button>
+
+      <ul id="listaGastos"></ul>
+    </div>
+
+    <button class="danger" onclick="fecharMes()">🔄 Fechar mês</button>
+
+  </div>
+
+  <script>
+    let limite = Number(localStorage.getItem("limite")) || 0;
+    let gastos = JSON.parse(localStorage.getItem("gastos")) || [];
+
+    function mesAnoAtual() {
+      const agora = new Date();
+      const meses = [
+        "Janeiro","Fevereiro","Março","Abril","Maio","Junho",
+        "Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"
+      ];
+      return `${meses[agora.getMonth()]} / ${agora.getFullYear()}`;
+    }
+
+    function salvarLimite() {
+      const valor = document.getElementById("inputLimite").value;
+      limite = Number(valor);
+      localStorage.setItem("limite", limite);
+      atualizarTela();
+    }
+
+    function adicionarGasto() {
+      const valor = Number(document.getElementById("valorGasto").value);
+      const desc = document.getElementById("descGasto").value;
+
+      if (!valor || valor <= 0) return;
+
+      gastos.push({ valor, desc });
+      localStorage.setItem("gastos", JSON.stringify(gastos));
+
+      document.getElementById("valorGasto").value = "";
+      document.getElementById("descGasto").value = "";
+
+      atualizarTela();
+    }
+
+    function totalGasto() {
+      return gastos.reduce((s, g) => s + g.valor, 0);
+    }
+
+    function saldo() {
+      return limite - totalGasto();
+    }
+
+    function fecharMes() {
+      const ok = confirm(
+        "Tem certeza que deseja fechar o mês?\n\n" +
+        "Os gastos serão apagados."
+      );
+
+      if (!ok) return;
+
+      gastos = [];
+      localStorage.removeItem("gastos");
+
+      const novoLimite = prompt(
+        "Informe o limite do próximo mês:\n" +
+        "(Deixe em branco para manter)"
+      );
+
+      if (novoLimite && !isNaN(novoLimite)) {
+        limite = Number(novoLimite);
+        localStorage.setItem("limite", limite);
+      }
+
+      atualizarTela();
+      alert("Novo mês iniciado ✅");
+    }
+
+    function atualizarTela() {
+      document.getElementById("mesAno").innerText = mesAnoAtual();
+      document.getElementById("limite").innerText = limite.toFixed(2);
+      document.getElementById("total").innerText = totalGasto().toFixed(2);
+
+      const saldoAtual = saldo();
+      const saldoEl = document.getElementById("saldo");
+      saldoEl.innerText = saldoAtual.toFixed(2);
+
+      if (saldoAtual <= 200) {
+        saldoEl.parentElement.classList.add("alerta");
+      } else {
+        saldoEl.parentElement.classList.remove("alerta");
+      }
+
+      const lista = document.getElementById("listaGastos");
+      lista.innerHTML = "";
+      gastos.forEach(g =>
+        lista.innerHTML += `<li>R$ ${g.valor.toFixed(2)} – ${g.desc || "sem descrição"}</li>`
+      );
+    }
+
+    atualizarTela();
+  </script>
+
+</body>
+</html>
